@@ -55,3 +55,54 @@ jobs:
         run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  publish-apexanalytix-alias:
+    # apex Data brand alias. Republishes the exact tarball the publish job
+    # just put on npm as @qubiton/sdk under the name @apexanalytix/sdk, same
+    # version. Only the package name changes. Publishes nothing until the
+    # NPM_TOKEN_APEXANALYTIX secret exists.
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check alias token
+        id: gate
+        env:
+          ALIAS_TOKEN: ${{ secrets.NPM_TOKEN_APEXANALYTIX }}
+        run: |
+          if [ -n "$ALIAS_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "NPM_TOKEN_APEXANALYTIX is not set: alias publish skipped"
+          fi
+
+      - uses: actions/checkout@v6
+        if: steps.gate.outputs.enabled == 'true'
+
+      - name: Set up Node
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Republish as @apexanalytix/sdk
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN_APEXANALYTIX }}
+          ALIAS_PKG: '@apexanalytix/sdk'
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          SOURCE_PKG=$(node -p "require('./package.json').name")
+          WORK=$(mktemp -d)
+          cd "$WORK"
+          for i in $(seq 1 30); do
+            if npm pack "${SOURCE_PKG}@${VERSION}" > /dev/null 2>&1; then break; fi
+            echo "waiting for ${SOURCE_PKG}@${VERSION} on the registry ($i/30)"
+            sleep 10
+          done
+          tar -xzf ./*.tgz
+          cd package
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.name=process.env.ALIAS_PKG;fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+          npm publish --access public --ignore-scripts

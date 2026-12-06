@@ -1,5 +1,7 @@
 # QubitOn API — Node.js SDK
 
+> **apex Data brand name.** `@apexanalytix/sdk` is the apex Data name of this same SDK: the same code, published at the same version as `@qubiton/sdk` by the same release workflow. Install either name.
+
 TypeScript / Node.js client for the [QubitOn API](https://www.qubiton.com). 45 typed methods covering address validation, tax ID verification (live + format-only), bank account checks, sanctions screening, PEP screening, risk analytics, corporate hierarchy, ESG scoring, healthcare identifiers, and more across 250+ countries. 16 deprecated alias methods are also kept for backwards compatibility.
 
 ## Installation
